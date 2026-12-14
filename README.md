@@ -53,9 +53,10 @@ func FLBPluginRegister(def unsafe.Pointer) int {
 ```
 
 The input event type constants (`FLB_INPUT_LOGS`, `FLB_INPUT_METRICS`,
-`FLB_INPUT_TRACES`) have different values from the output ones
-(`FLB_OUTPUT_LOGS`, `FLB_OUTPUT_METRICS`, `FLB_OUTPUT_TRACES`); always use the
-constants from the package of the plugin type you are registering.
+`FLB_INPUT_TRACES`) have the same values as the output ones
+(`FLB_OUTPUT_LOGS`, `FLB_OUTPUT_METRICS`, `FLB_OUTPUT_TRACES`): the plugin
+definition uses one event type convention for every plugin type. An input
+plugin emits a single event type, so combining them is not supported.
 
 > **Requires a Fluent Bit version that includes [fluent/fluent-bit#11915][input-event-type-pr].**
 > On earlier versions the event type is ignored: the payload is parsed as log

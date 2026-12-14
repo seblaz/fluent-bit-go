@@ -27,9 +27,9 @@ func FLBPluginRegister(def unsafe.Pointer) int {
 }
 ```
 
-The input event type constants have different values from the output ones
-(`output.FLB_OUTPUT_METRICS`, ...), so always use the ones from the `input`
-package.
+The input event type constants have the same values as the output ones
+(`output.FLB_OUTPUT_METRICS`, ...). An input plugin emits a single event type,
+so they can't be combined.
 
 ## Input Callback
 

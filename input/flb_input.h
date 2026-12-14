@@ -20,10 +20,15 @@
 #ifndef FLBGO_INPUT_H
 #define FLBGO_INPUT_H
 
-/* Event types. They match include/fluent-bit/flb_input_event.h in fluent-bit source code. */
-#define FLB_INPUT_LOGS     0
-#define FLB_INPUT_METRICS  1
-#define FLB_INPUT_TRACES   2
+/*
+ * Event types. The plugin definition shares one event type convention for
+ * every plugin type, so they have the same values as the output ones
+ * (output/flb_output.h), not the ones of include/fluent-bit/flb_input_event.h
+ * in fluent-bit source code.
+ */
+#define FLB_INPUT_LOGS     1
+#define FLB_INPUT_METRICS  2
+#define FLB_INPUT_TRACES   4
 
 struct flb_api {
     char *_;
