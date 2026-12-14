@@ -36,37 +36,83 @@ func FLBPluginInit(plugin unsafe.Pointer) int {
 	return input.FLB_OK
 }
 
+// The cmetrics msgpack decoder reads some keys only after others (for example, a
+// metric family's "values" need its "meta"), so the payload is built from structs,
+// which keep the key order of cmetrics' own encoder, instead of maps, whose order
+// is random.
+type (
+	cmtContext struct {
+		Meta    cmtContextMeta `codec:"meta"`
+		Metrics []cmtMetric    `codec:"metrics"`
+	}
+
+	cmtContextMeta struct {
+		Cmetrics   map[string]interface{} `codec:"cmetrics"`
+		External   map[string]interface{} `codec:"external"`
+		Processing cmtProcessing          `codec:"processing"`
+	}
+
+	cmtProcessing struct {
+		StaticLabels []interface{} `codec:"static_labels"`
+	}
+
+	cmtMetric struct {
+		Meta   cmtMetricMeta `codec:"meta"`
+		Values []cmtSample   `codec:"values"`
+	}
+
+	cmtMetricMeta struct {
+		Ver    uint64   `codec:"ver"`
+		Type   uint64   `codec:"type"`
+		Opts   cmtOpts  `codec:"opts"`
+		Labels []string `codec:"labels"`
+	}
+
+	cmtOpts struct {
+		Ns   string `codec:"ns"`
+		Ss   string `codec:"ss"`
+		Name string `codec:"name"`
+		Desc string `codec:"desc"`
+	}
+
+	cmtSample struct {
+		Ts     uint64   `codec:"ts"`
+		Value  float64  `codec:"value"`
+		Labels []string `codec:"labels"`
+	}
+)
+
 // metric builds one cmetrics metric family: its metadata plus its samples.
 // labelKeys are the label names shared by every sample of the family.
-func metric(metricType uint64, name, desc string, labelKeys []string, samples ...map[string]interface{}) map[string]interface{} {
-	return map[string]interface{}{
-		"meta": map[string]interface{}{
-			"ver":  cmtMsgpackVersion,
-			"type": metricType,
-			"opts": map[string]interface{}{
-				"ns":   "go",
-				"ss":   "gmetrics",
-				"name": name,
-				"desc": desc,
+func metric(metricType uint64, name, desc string, labelKeys []string, samples ...cmtSample) cmtMetric {
+	return cmtMetric{
+		Meta: cmtMetricMeta{
+			Ver:  cmtMsgpackVersion,
+			Type: metricType,
+			Opts: cmtOpts{
+				Ns:   "go",
+				Ss:   "gmetrics",
+				Name: name,
+				Desc: desc,
 			},
-			"labels": labelKeys,
+			Labels: labelKeys,
 		},
-		"values": samples,
+		Values: samples,
 	}
 }
 
 // sample builds a single data point. The timestamp is in nanoseconds and must be
 // an unsigned integer; the value must be a float64. labelValues follow the order
 // of the family labelKeys.
-func sample(ts uint64, value float64, labelValues ...string) map[string]interface{} {
+func sample(ts uint64, value float64, labelValues ...string) cmtSample {
 	if labelValues == nil {
 		// A nil slice is encoded as msgpack nil, but cmetrics expects an array.
 		labelValues = []string{}
 	}
-	return map[string]interface{}{
-		"ts":     ts,
-		"value":  value,
-		"labels": labelValues,
+	return cmtSample{
+		Ts:     ts,
+		Value:  value,
+		Labels: labelValues,
 	}
 }
 
@@ -76,13 +122,13 @@ func FLBPluginInputCallback(data *unsafe.Pointer, size *C.size_t) int {
 	collections++
 
 	// A cmetrics context: {"meta": {...}, "metrics": [...]}.
-	context := map[string]interface{}{
-		"meta": map[string]interface{}{
-			"cmetrics":   map[string]interface{}{},
-			"external":   map[string]interface{}{},
-			"processing": map[string]interface{}{"static_labels": []interface{}{}},
+	context := cmtContext{
+		Meta: cmtContextMeta{
+			Cmetrics:   map[string]interface{}{},
+			External:   map[string]interface{}{},
+			Processing: cmtProcessing{StaticLabels: []interface{}{}},
 		},
-		"metrics": []interface{}{
+		Metrics: []cmtMetric{
 			metric(cmtCounter, "collections_total", "Number of collections.", []string{"plugin"},
 				sample(ts, collections, "gmetrics")),
 			metric(cmtGauge, "goroutines", "Number of goroutines.", []string{},

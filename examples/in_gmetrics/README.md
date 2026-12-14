@@ -61,7 +61,12 @@ The context has the following shape:
 }
 ```
 
-The decoder is strict about msgpack types:
+The decoder is strict about key order and msgpack types:
+
+- Keys must follow the order above: a metric's `meta` must come before its
+  `values`, and `ver` and `type` before `opts` and `labels`. Go maps are
+  encoded in random order, so this example builds the payload from structs,
+  which keep the field order.
 
 - `ver`, `type` and `ts` must be **unsigned** integers. Use `uint64` in Go: the
   encoder writes a Go `int` larger than 127 as a signed msgpack integer, which
